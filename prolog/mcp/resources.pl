@@ -71,7 +71,7 @@ list_resource_templates(Templates) :-
     findall(T, current_template(T), Templates).
 
 current_template(T) :-
-    mcp_current_resource(_Module, Tmpl, Description, Options),
+    mcp_current_resource_template(_Module, Tmpl, Description, Options),
     option(name(Name), Options, Tmpl),
     option(mime_type(Mime), Options, "text/plain"),
     T = #{uriTemplate:Tmpl, name:Name,

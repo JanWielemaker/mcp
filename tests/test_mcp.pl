@@ -39,6 +39,15 @@ add(#{a:A, b:B}, Result) :-
     Sum is A + B,
     format(string(Result), "~w", [Sum]).
 
+:- mcp_resource("test://static", "A static resource.", []).
+:- mcp_resource_template("test://greet/{name}", "Greet someone.",
+                         [ handler(greet) ]).
+
+resource("test://static", "static content").
+
+greet(_URI, Bindings, Text) :-
+    format(string(Text), "Hello ~w", [Bindings.name]).
+
 test_mcp :-
     run_tests([mcp]).
 
@@ -101,5 +110,27 @@ test(unknown_tool) :-
     assertion(Error.code == -32602),
     assertion(Error.message == "Unknown tool"),
     assertion(Error.data.name == "missing").
+
+test(resources_list) :-
+    dispatch(#{jsonrpc:"2.0", id:8, method:"resources/list"},
+             Reply),
+    findall(U, ( member(R, Reply.result.resources), U = R.uri ), URIs),
+    assertion(URIs == ["test://static"]).
+
+test(resource_templates_list) :-
+    dispatch(#{jsonrpc:"2.0", id:9, method:"resources/templates/list"},
+             Reply),
+    Templates = Reply.result.resourceTemplates,
+    assertion(Templates = [_]),
+    [T] = Templates,
+    assertion(T.uriTemplate == "test://greet/{name}"),
+    assertion(T.description == "Greet someone.").
+
+test(resource_read_template) :-
+    dispatch(#{ jsonrpc:"2.0", id:10, method:"resources/read",
+                params: #{uri:"test://greet/world"} },
+             Reply),
+    [C] = Reply.result.contents,
+    assertion(C.text == "Hello world").
 
 :- end_tests(mcp).
