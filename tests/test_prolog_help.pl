@@ -124,6 +124,37 @@ test(predicate_callers_bad_dir,
               Text),
     assertion(sub_string(Text, _, _, _, "Not a directory")).
 
+%  predicate_help, apropos, manual_section -------------------------------
+
+test(predicate_help_append) :-
+    tool_call("predicate_help", #{name:"append", arity:3}, Text),
+    assertion(sub_string(Text, _, _, _, "library(lists)")),
+    assertion(sub_string(Text, _, _, _, "List1AndList2")).
+
+test(predicate_help_all_arities) :-
+    tool_call("predicate_help", #{name:"nth1"}, Text),
+    assertion(sub_string(Text, _, _, _, "nth1(?Index, ?List, ?Elem)")),
+    assertion(sub_string(Text, _, _, _, "nth1(?N, ?List, ?Elem, ?Rest)")).
+
+test(predicate_help_dcg) :-
+    tool_call("predicate_help", #{name:"string_without", arity:2, dcg:true},
+              Text),
+    assertion(sub_string(Text, _, _, _, "EndCodes")).
+
+test(predicate_help_suggest) :-
+    tool_call("predicate_help", #{name:"apend", arity:3}, Text),
+    assertion(sub_string(Text, _, _, _, "Related entries")),
+    assertion(sub_string(Text, _, _, _, "append/3")).
+
+test(apropos_section) :-
+    tool_call("apropos", #{query:"tabling", max_results:50}, Text),
+    assertion(sub_string(Text, _, _, _, "(anchor tabling")),
+    assertion(\+ sub_string(Text, _, _, _, ".html")).
+
+test(manual_section_tabling) :-
+    tool_call("manual_section", #{id:"tabling"}, Text),
+    assertion(sub_string(Text, _, _, _, "Tabled execution")).
+
 :- end_tests(prolog_help).
 
 have_swipl_source_root :-

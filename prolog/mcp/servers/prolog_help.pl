@@ -44,10 +44,6 @@
 :- use_module(library(lists), [member/2, list_to_set/2, append/3]).
 :- use_module(library(edit), []).
 :- use_module(library(explain), [explain/2 as imp_explain]).
-:- use_module(library(http/html_write), [html//1, print_html/1]).
-:- use_module(library(sgml), [load_html/3]).
-:- use_module(library(lynx/html_text), [html_text/2]).
-:- use_module(pldoc(doc_man), [man_page//2]).
 :- use_module(pldoc(man_index), [man_object_property/2]).
 :- use_module(pldoc(doc_process), [comment_modes/2]).
 :- use_module(library(debug), [debug/3]).
@@ -92,24 +88,59 @@ Resource templates:
 
 :- mcp_tool(
        predicate_help,
-       "Return the SWI-Prolog manual entry for a predicate as plain text.",
+       "Return the SWI-Prolog manual entry for a predicate as plain text.  \c
+        Omit arity to get all predicates with this name.  Set dcg to \c
+        true for a DCG non-terminal (Name//Arity).",
        #{ type: object,
           properties:
               #{ name:  #{type:string, description:"Predicate name"},
                  arity: #{type:integer, minimum:0,
-                          description:"Predicate arity"}
+                          description:"Predicate arity"},
+                 dcg:   #{type:boolean,
+                          description:"Look up Name//Arity (default false)"}
                },
-          required: [name, arity]
+          required: [name]
         }).
 
 predicate_help(Args, Text) :-
-    NameS = Args.name,
-    Arity = Args.arity,
-    atom_string(Name, NameS),
-    (   help_text(Name/Arity, Text)
+    atom_string(Name, Args.name),
+    (   Arity = Args.get(arity)
+    ->  (   Args.get(dcg, false) == true
+        ->  Spec = Name//Arity
+        ;   Spec = Name/Arity
+        )
+    ;   Spec = Name
+    ),
+    (   help_text(Spec, Text)
     ->  true
-    ;   format(string(Text), "No manual entry for ~w/~w", [Name, Arity])
+    ;   help_suggestions(Name, Suggestions),
+        (   Suggestions == []
+        ->  format(string(Text), "No manual entry for ~q", [Spec])
+        ;   with_output_to(string(Text),
+                           ( format("No manual entry for ~q.  \c
+                                     Related entries:~n~n", [Spec]),
+                             maplist(format_apropos, Suggestions)
+                           ))
+        )
     ).
+
+%   Documented objects with the same name (other arity, DCG instead of
+%   predicate) or a similar name (dwim_match/2).
+
+help_suggestions(Name, Suggestions) :-
+    findall(0-(Obj-Summary),
+            ( man_object_property(Obj, summary(Summary)),
+              obj_name(Obj, ObjName),
+              ( ObjName == Name -> true ; dwim_match(Name, ObjName) )
+            ),
+            Pairs),
+    sort(Pairs, Sorted),
+    first_n(Sorted, 10, Suggestions).
+
+obj_name(Name/_, Name).
+obj_name(Name//_, Name).
+obj_name(_:Name/_, Name).
+obj_name(_:Name//_, Name).
 
 
 :- mcp_tool(
@@ -155,7 +186,21 @@ first_n([H|T], N, [H|R]) :-
     first_n(T, N1, R).
 
 format_apropos(_-(Obj-Summary)) :-
-    format("~q  --  ~w~n", [Obj, Summary]).
+    apropos_label(Obj, Label),
+    format("~w  --  ~w~n", [Label, Summary]).
+
+%   Sections are shown by number and the anchor accepted by the
+%   manual_section tool.  This also avoids exposing local file names.
+
+apropos_label(section(_Level, Num, Label, _File), Text) :-
+    !,
+    (   atom_concat('sec:', Anchor, Label)
+    ->  true
+    ;   Anchor = Label
+    ),
+    format(string(Text), "section ~w (anchor ~w)", [Num, Anchor]).
+apropos_label(Obj, Text) :-
+    format(string(Text), "~q", [Obj]).
 
 
 :- mcp_tool(
@@ -1139,7 +1184,7 @@ explanation_line(Explanation, Line) :-
        manual_section,
        "Return the body of a SWI-Prolog manual section by anchor (e.g. \c
         'sec:unicodesyntax' or 'unicodesyntax').  Use apropos to discover \c
-        anchors; they appear as the third argument of section(...) entries.",
+        anchors.",
        #{ type: object,
           properties:
               #{ id: #{type:string,
@@ -1162,25 +1207,8 @@ section_label(In, Out) :-
     ).
 
 render_section(Label, Text) :-
-    Spec = section(Label),
-    phrase(html(html([ head([]),
-                       body([ dl(\man_page(Spec,
-                                           [ no_manual(fail),
-                                             links(false),
-                                             link_source(false),
-                                             navtree(false),
-                                             server(false),
-                                             qualified(always)
-                                           ])) ])
-                     ])),
-           Tokens),
-    !,
-    with_output_to(string(HTML), print_html(Tokens)),
-    setup_call_cleanup(
-        open_string(HTML, In),
-        load_html(stream(In), DOM, []),
-        close(In)),
-    with_output_to(string(Text), html_text(DOM, [width(80)])).
+    help_text(section(Label), Text),
+    !.
 render_section(Label, Text) :-
     format(string(Text), "Failed to render manual section ~w", [Label]).
 
