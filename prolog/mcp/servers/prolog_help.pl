@@ -49,6 +49,10 @@
 :- use_module(library(debug), [debug/3]).
 :- use_module(library(filesex), [directory_file_path/3, directory_member/3]).
 :- use_module(library(prolog_code), [pi_head/2, head_name_arity/3]).
+:- use_module(library(http/http_open), [http_open/3]).
+:- use_module(library(settings), [setting/4, setting/2]).
+:- use_module(library(uri), [uri_query_components/2, uri_components/2]).
+:- use_module(library(readutil), [read_stream_to_codes/2]).
 
 /** <module> MCP tools for introspecting SWI-Prolog
 
@@ -58,6 +62,7 @@ for an LLM coding assistant working on Prolog code.
 Tools registered:
 
   - predicate_help     -- manual entry for Name/Arity
+  - predicate_examples -- verified usage examples, from www.swi-prolog.org
   - apropos            -- search the manual
   - predicate_listing  -- source code of a predicate
   - predicate_property -- structured metadata
@@ -89,7 +94,7 @@ Resource templates:
 :- mcp_tool(
        predicate_help,
        "Return the SWI-Prolog manual entry for a predicate as plain text.  \c
-        Omit arity to get all predicates with this name.  Set dcg to \c
+        Use predicate_examples for usage examples.  Omit arity to get all predicates with this name.  Set dcg to \c
         true for a DCG non-terminal (Name//Arity).",
        #{ type: object,
           properties:
@@ -142,6 +147,65 @@ obj_name(Name//_, Name).
 obj_name(_:Name/_, Name).
 obj_name(_:Name//_, Name).
 
+
+:- setting(mcp_server_prolog_help:examples_url, atom,
+           'https://www.swi-prolog.org/api/examples',
+           'URL of the service that provides the examples').
+
+:- mcp_tool(
+       predicate_examples,
+       "Return verified usage examples for a predicate as Markdown: \c
+        programs with toplevel queries and their exact answers.  The \c
+        examples are fetched from www.swi-prolog.org and ordered such \c
+        that examples about the predicate come before examples that only \c
+        use it.  Most useful before writing code that calls the predicate.",
+       #{ type: object,
+          properties:
+              #{ name:  #{type:string, description:"Predicate name"},
+                 arity: #{type:integer, minimum:0,
+                          description:"Predicate arity"},
+                 dcg:   #{type:boolean,
+                          description:"Name//Arity (default false)"},
+                 max_results: #{type:integer, minimum:1, maximum:100,
+                                description:"Cap on examples (default 10)"}
+               },
+          required: [name, arity]
+        }).
+
+predicate_examples(Args, Text) :-
+    atom_string(Name, Args.name),
+    Arity = Args.arity,
+    (   Args.get(dcg, false) == true
+    ->  format(atom(Obj), '~w//~w', [Name, Arity])
+    ;   format(atom(Obj), '~w/~w', [Name, Arity])
+    ),
+    Max = Args.get(max_results, 10),
+    setting(mcp_server_prolog_help:examples_url, Base),
+    uri_query_components(QS, [object(Obj), limit(Max)]),
+    uri_components(Base, uri_components(Scheme, Auth, Path, _, _)),
+    uri_components(URL, uri_components(Scheme, Auth, Path, QS, _)),
+    catch(fetch_examples(URL, Status, Text0), E,
+          ( format(string(Text0), "Could not fetch examples from ~w: ~p",
+                   [URL, E]),
+            Status = error
+          )),
+    (   Status == 404
+    ->  format(string(Text), "No examples for ~w", [Obj])
+    ;   Text = Text0
+    ).
+
+fetch_examples(URL, Status, Text) :-
+    setup_call_cleanup(
+        http_open(URL, In,
+                  [ status_code(Status),
+                    timeout(20),
+                    request_header('Accept'='text/plain')
+                  ]),
+        ( set_stream(In, encoding(utf8)),
+          read_stream_to_codes(In, Codes)
+        ),
+        close(In)),
+    string_codes(Text, Codes).
 
 :- mcp_tool(
        apropos,

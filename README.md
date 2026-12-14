@@ -92,6 +92,7 @@ Prolog code.  Tools:
 | Tool                          | What it returns                                                                |
 | ----------------------------- | ------------------------------------------------------------------------------ |
 | `predicate_help`              | Manual entry for `Name/Arity`, `Name//Arity` or all arities, as plain text.    |
+| `predicate_examples`          | Verified usage examples for a predicate, fetched from www.swi-prolog.org.      |
 | `apropos`                     | Manual search by predicate name or summary; scored, capped.                    |
 | `predicate_listing`           | Clauses of a defined predicate (decompiled or original-source).                |
 | `predicate_info`              | Raw `predicate_property/2` snapshot for a predicate.                           |

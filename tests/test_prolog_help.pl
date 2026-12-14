@@ -155,6 +155,16 @@ test(manual_section_tabling) :-
     tool_call("manual_section", #{id:"tabling"}, Text),
     assertion(sub_string(Text, _, _, _, "Tabled execution")).
 
+test(predicate_examples_unreachable,
+     [ setup(( setting(mcp_server_prolog_help:examples_url, Old),
+               set_setting(mcp_server_prolog_help:examples_url,
+                           'http://127.0.0.1:1/api/examples') )),
+       cleanup(set_setting(mcp_server_prolog_help:examples_url, Old))
+     ]) :-
+    tool_call("predicate_examples", #{name:"append", arity:3}, Text),
+    assertion(sub_string(Text, _, _, _, "Could not fetch examples")),
+    assertion(sub_string(Text, _, _, _, "object=append/3")).
+
 :- end_tests(prolog_help).
 
 have_swipl_source_root :-
