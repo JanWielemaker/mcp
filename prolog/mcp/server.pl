@@ -59,6 +59,7 @@
 :- use_module(library(error), [must_be/2]).
 :- use_module(library(json_rpc_common), [json_rpc_send/3]).
 :- use_module(library(lists), [member/2]).
+:- use_module(library(option), [option/3]).
 
 /** <module> MCP server framework
 
@@ -493,6 +494,29 @@ system:term_expansion((:- mcp_server_info(Dict)),
                       ]) :-
     \+ current_prolog_flag(xref, true),
     must_be(dict, Dict).
+
+                /*******************************
+                *        CROSS REFERENCER      *
+                *******************************/
+
+:- multifile
+    prolog:called_by/4.
+
+%   The resource handlers are passed in the options rather than as
+%   a meta-argument.  Tell the cross-referencer they are called, so
+%   they are not reported as unused.
+
+prolog:called_by(mcp_resource(_URI, _Description, Options),
+                 _, _, [Handler+2]) :-
+    resource_handler(Options, Handler).
+prolog:called_by(mcp_resource_template(_Template, _Description, Options),
+                 _, _, [Handler+3]) :-
+    resource_handler(Options, Handler).
+
+resource_handler(Options, Handler) :-
+    is_list(Options),
+    option(handler(Handler), Options, resource),
+    callable(Handler).
 
                 /*******************************
                 *    SERVER-INITIATED EVENTS   *
