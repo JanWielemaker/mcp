@@ -1,5 +1,5 @@
 name(mcp).
-version('0.1.5').
+version('0.1.6').
 title('Model Context Protocol (MCP) server framework').
 keywords([mcp, llm, json_rpc, ai, tools]).
 author( 'Jan Wielemaker', 'jan@swi-prolog.org' ).
