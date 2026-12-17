@@ -78,7 +78,8 @@ module when a request arrives.
     mcp_server_info_hook/1.             % Hook to override serverInfo
 :- meta_predicate
     mcp_tool(2, +, +),
-    mcp_resource_template(3, +, +),
+    mcp_resource(:, +, +),
+    mcp_resource_template(:, +, +),
     mcp_prompt(2, +, +).
 
 
@@ -199,8 +200,8 @@ mcp_register_tool(Module, Name, Description, Schema) :-
 %       Defaults to a predicate of name `resource` taking URI and
 %       Content in the declaring module.
 
-mcp_resource(URI, Description, Options) :-
-    mcp_register_resource(user, URI, Description, Options).
+mcp_resource(Module:URI, Description, Options) :-
+    mcp_register_resource(Module, URI, Description, Options).
 
 mcp_register_resource(Module, URI, Description, Options) :-
     must_be_string(URI),
